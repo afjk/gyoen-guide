@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+*.pyc
+gyoen-osm.xml
+/dist/asr/chibi-asr-int4.bin
+/dist/qwen/compat.wasm
+/dist/search/ort.wasm
