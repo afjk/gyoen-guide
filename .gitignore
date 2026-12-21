@@ -5,3 +5,10 @@ gyoen-osm.xml
 /dist/asr/chibi-asr-int4.bin
 /dist/qwen/compat.wasm
 /dist/search/ort.wasm
+/dist/vincent/model.onnx
+/dist/vincent/voice.bin
+/dist/vincent/eleanor.bin
+/dist/vincent/iris.bin
+/dist/en-asr/encoder_model_quantized.onnx
+/dist/en-asr/decoder_model_merged_quantized.onnx
+/dist/en-asr/vocab.json

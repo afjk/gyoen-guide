@@ -1,6 +1,8 @@
 // East and north in metres from the southwest corner of the local grid.
 window.anchors=points.map(p=>p.xy)
 window.makeMap=function(el,onSelect,onSeason){
+ const en=window.guideLang==='en'
+ const elevation=i=>(en?'Elevation ≈ ':'標高 約')+points[i].elevation+' m'
  const canvas=el.querySelector('canvas'),layer=document.getElementById('pins')
  const scene=document.getElementById('scene'),nearby=document.getElementById('nearby')
  const {max,min,sin,cos,hypot,exp,PI}=Math
@@ -258,7 +260,7 @@ window.makeMap=function(el,onSelect,onSeason){
    const token=++revision
    const [photo,lines,fine]=buttons.map(b=>b.getAttribute('aria-pressed')==='true')
    const k=fine?1:.5
-   status.textContent=terrain?'表示を切り替えています…':'地形を読み込んでいます…'
+   status.textContent=terrain?(en?'Switching layers…':'表示を切り替えています…'):(en?'Loading terrain…':'地形を読み込んでいます…')
    retry.hidden=true
    const img=new Image()
    img.src=(photo?'aerial':'garden')+'.webp'
@@ -271,13 +273,16 @@ window.makeMap=function(el,onSelect,onSeason){
      pins.forEach((p,i)=>{
        p.y=ground({x:p.x,north:-p.z}).y
        points[i].elevation=Math.round(p.y)
-       p.btn.setAttribute('aria-description','標高 約'+points[i].elevation+' m')
+       p.btn.setAttribute('aria-description',elevation(i))
      })
-     buttons[2].setAttribute('aria-label',fine?'標準の2m格子に切り替え':'高精細な1m格子に切り替え');buttons[2].textContent=fine?'1 m':'2 m'
+     buttons[2].setAttribute('aria-label',en?
+       (fine?'Use the 2 m grid':'Use the detailed 1 m grid'):
+       fine?'標準の2m格子に切り替え':'高精細な1m格子に切り替え')
+     buttons[2].textContent=fine?'1 m':'2 m'
      document.getElementById('seasons').hidden=photo
      measureControls()
      document.getElementById('garden').setAttribute('aria-pressed',!photo)
-     document.getElementById('elevation').textContent=selected<0?'':'標高 約'+points[selected].elevation+' m'
+     document.getElementById('elevation').textContent=selected<0?'':elevation(selected)
      layer.style.visibility='visible'
      if(firstLoad&&selected>=0&&!pendingTrip)framePoint(selected,other,guidedView)
      else makeLine()
@@ -285,7 +290,7 @@ window.makeMap=function(el,onSelect,onSeason){
      update()
    }catch(e){
      if(token!==revision)return
-     status.textContent='読み込めませんでした。'
+     status.textContent=en?'Could not load the map.':'読み込めませんでした。'
      retry.hidden=false
      if(terrain)buttons.forEach((b,i)=>setPressed(b,[terrain.photo,terrain.lines,terrain.k===1][i]))
    }
@@ -421,7 +426,7 @@ window.makeMap=function(el,onSelect,onSeason){
    // or yield to a neighbour, and only once the view has stopped moving.
    for(const i of [selected,other]){
      if(i<0||pins[i].btn.hidden)continue
-     const p=pins[i],half=25+points[i].name.length*7
+     const p=pins[i],half=25+points[i].name.length*(en?4:7)
      let below=other>=0?(pins[selected].ny>pins[other].ny)===(i===selected):p.btn.classList.contains('below')
      function blocked(lower){
        const cy=p.ny+(lower?36:-36)
@@ -482,7 +487,7 @@ window.makeMap=function(el,onSelect,onSeason){
    }
    selected=i;other=second
    makeLine()
-   document.getElementById('elevation').textContent=i<0||!terrain?'':'標高 約'+points[i].elevation+' m'
+   document.getElementById('elevation').textContent=i<0||!terrain?'':elevation(i)
    if(i<0||!terrain){update();return}
    pendingFrame=!W||!H
    if(pendingFrame)return

@@ -4,9 +4,25 @@
 
 新宿御苑の見どころ20か所を、立体地図と音声でめぐる非公式ガイドです。[新府城跡 立体ガイド](https://github.com/afjk/shinpu-guide) の静的配信構成を引き継いでいます。音声と地図は端末内で処理します。
 
-main への push で GitHub Actions が検索索引を再生成し、テストに合格した dist/ を GitHub Pages に自動公開します。プルリクエストでは検証だけが走ります。ローカルでは初回にリポジトリのルートで `node tools/prepare-assets.mjs` を実行します。続いて `python3 -m http.server 8000 --directory dist` を実行し、[localhost](http://localhost:8000/) で開いてください。
+main への push で GitHub Actions が検索索引を再生成し、テストに合格した dist/ を GitHub Pages に自動公開します。プルリクエストでは検証だけが走ります。ローカルでは初回にリポジトリのルートで `bash tools/build-pages.sh` を実行します。続いて `python3 -m http.server 8000 --directory dist` を実行し、[localhost](http://localhost:8000/) で開いてください。
 
 季節の初期値は端末の時刻を日本時間に換算して決定します。春は3〜5月、夏は6〜8月、秋は9〜11月、冬は12〜2月です。
+
+## English / 日本語
+
+[English guide](https://afjk.github.io/gyoen-guide/?lang=en) · [日本語版](https://afjk.github.io/gyoen-guide/?lang=ja) · [Greenhouse](https://afjk.github.io/gyoen-guide/?lang=en&stop=13) · [Try the GPS demo](https://afjk.github.io/gyoen-guide/?lang=en&gps=sim&pin=13&feedback=1)
+
+Explore 20 stops at Shinjuku Gyoen. Choose a map pin or ask “How do the three gardens differ?” Tap the microphone to ask a single question, or select **Chat** to continue the conversation. If the guide misses a name, try “Tell me about number thirteen.” In the on-site guide, ask “Where am I?” Follow posted signs when walking. The tree colors on the map illustrate the seasons. They do not show current flowering or foliage conditions.
+
+Select **Voice** to preview Vincent, Eleanor or Iris and change the reading speed. English speech recognition and narration run on your device. Your microphone audio and questions stay on your device. This independent guide uses the sources listed in Help.
+
+ヘッダーの **English / 日本語** で言語を切り替えます。`?lang=en` または `?lang=ja`、このガイドで選んだ言語、ブラウザの言語の順で決まります。最初の2つが未指定のときは英語環境で英語、それ以外は日本語です。直接リンクは保存済みの設定を変更しません。切り替えると選択中の地点を引き継いで再読み込みし、会話と測位は終了します。地点を開くリンクでは自動再生しません。
+
+英語版は `dist/en-cards.js` の121件を、地点番号、英語名、ローマ字、キーワード、直前の話題で検索します。日本語用の Ruri、chibi、Qwen は英語版では起動しません。読み上げは [Kitten TTS 2 Nano](dist/vincent/NOTICE.txt) で、初回は共通の実行環境を含め約33 MB、別の声を選ぶと1人あたり約0.52 MBを追加取得します。マイクを許可した後に [Moonshine Tiny](dist/en-asr/NOTICE.txt) の英語認識用データ約29 MBを取得します。各モデルは同じサイトから読み込みます。
+
+新宿御苑版は公開ビルドで固定リビジョンの英語モデルを取得し、SHA-256 を照合します。ローカルで再利用する場合は検証済みの出力を残すか、Kitten の元ファイルを置いた `KITTEN_DIR` と、Moonshine の元ファイルを置いた `MOONSHINE_DIR` を指定してください。
+
+日英の回帰テストは Node.js 24 で `bash tools/build-pages.sh` を実行してください。英語の会話、候補、全ルート、現地案内、発音辞書、3話者の合成、合成音からの認識を含みます。実機では上の GPS デモで **Start demo** を押し、**Chat** で “Where am I?” を試してください。**Voice** で話者と速度を変え、縦横の全画面と音声の復旧を確認します。
 
 ## 検証
 
@@ -16,6 +32,8 @@ Node.js 24 で追加パッケージなしで実行できます。公開時の検
 
 ```sh
 node tools/prepare-assets.mjs
+node tools/prepare-vincent.mjs
+node tools/prepare-en-asr.mjs
 node tools/search-index.mjs
 node tools/check-garden.mjs
 node tools/check-walk.mjs

@@ -31,6 +31,12 @@ window.guideView=answer=>{
    12:[/熱帯/,shot(196,1.28,-.25)],13:[/高遠藩/,shot(225,.93,.07)]
   }
   const [when,next]=follow[i]||[]
+  // Use the card's second sentence as the camera cue in English.
+  // A spoken GPS preface must not advance the camera early.
+  if(next&&window.guideLang==='en'){
+   const cue=points[i].intro.split(/[.!?]\s+(?=[A-Z0-9“])/)[1]
+   if(cue)return {first:view[i],when:{test:text=>text.includes(cue)},next}
+  }
   return {first:view[i],when,next}
  }
  if(card==='look'||card==='why')return {first:i===0?vista:i===9?formal:{...view[i],tilt:1.26,yaw:view[i].yaw+.32}}
