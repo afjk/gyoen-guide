@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import {setImmediate as tick} from 'node:timers/promises'
 
 let now=0, n=0, calls=0, greetings=0, silences=0, message, grant, track, ctx, proc, worker
-const timers=new Map(), controls={}, events={}, questions=[], jobs=[]
+const timers=new Map(), controls={}, events={}, questions=[], jobs=[], traces=[]
 function later(fn,ms){
   timers.set(++n,{fn,at:now+ms})
   return n
@@ -42,7 +42,10 @@ class AudioWorkletNode extends Node{
 }
 class Worker{
   constructor(){worker=this}
-  postMessage({type,id,pcm}){if(type==='recognize')jobs.push({id,pcm})}
+  postMessage({type,id,pcm,names}){
+    if(type==='names')this.names=names
+    else if(type==='recognize')jobs.push({id,pcm})
+  }
   terminate(){this.closed=true}
 }
 function stream(){
@@ -51,7 +54,7 @@ function stream(){
 }
 const on=(key,f)=>events[key]=f
 const env=vm.createContext({
-  guide:{pronunciations:[]},isSecureContext:true,AudioContext,AudioWorkletNode,Worker,performance:{now:()=>now},
+  isSecureContext:true,AudioContext,AudioWorkletNode,Worker,performance:{now:()=>now},
   setTimeout:later,clearTimeout:id=>timers.delete(id),addEventListener:on,
   navigator:{userAgent:'iPhone',audioSession:{type:'auto'},mediaDevices:{
     getUserMedia(opts){
@@ -62,9 +65,11 @@ const env=vm.createContext({
   }},document:{getElementById:el,addEventListener:on}
 })
 env.window=env.top=env.self=env
-vm.runInContext(readFileSync(new URL('../dist/microphone.js',import.meta.url),'utf8'),env)
+for(const file of ['points','dialogue','microphone'])
+  vm.runInContext(readFileSync(new URL('../dist/'+file+'.js',import.meta.url),'utf8'),env)
 const app=env.makeVoiceInput({
   started(){greetings++;env.navigator.audioSession.type='play-and-record'},
+  trace:(event,data)=>traces.push({event,...data}),
   ask(t){questions.push(t)},silence(){silences++},note(t){message=t}
 })
 const click=id=>el(id).onclick()
@@ -109,10 +114,33 @@ click('conversation');click('cancel')
 assert(!app.continuous&&!calls)
 begin();grant();await tick()
 assert.equal(greetings,1)
+assert.equal(worker.names,env.guide.pronunciations)
+assert.equal(worker.names.length,20)
+assert.equal(worker.names[12][0],'大温室')
 assert(!track.enabled)
 say();listen()
 assert.equal(jobs.length,0,'no speaker echo')
-feed(900);say()
+wait(1800);assert.equal(app.canAnnounce,false,'no samples')
+feed(74);assert.equal(app.canAnnounce,false,'not yet 1.6 seconds')
+feed(2);assert(app.canAnnounce)
+wait(399);assert(app.canAnnounce)
+wait(1);assert(!app.canAnnounce,'stale input')
+feed(1);assert(!app.canAnnounce,'one fresh block after a gap is not 1.6 seconds')
+for(const state of [{muted:true},{enabled:false},{readyState:'ended'}]){
+  feed(80);assert(app.canAnnounce)
+  Object.assign(track,state);assert(!app.canAnnounce)
+  feed(80);Object.assign(track,{muted:false,enabled:true,readyState:'live'})
+  assert(!app.canAnnounce)
+}
+feed(80);ctx.state='interrupted';assert(!app.canAnnounce)
+feed(80);ctx.state='running';assert(!app.canAnnounce)
+feed(80);feed(1,NaN);assert(!app.canAnnounce)
+feed(900)
+assert(app.canAnnounce,'quiet microphone can yield to a visit')
+feed(1,.08)
+assert(!app.canAnnounce,'a single voiced frame already blocks an arrival')
+say()
+assert(!app.canAnnounce,'do not interrupt recognition')
 assert.equal(jobs.length,1)
 assert(jobs[0].pcm.length<16000*1.2,'trim long leading silence')
 assert(!track.enabled)
@@ -172,8 +200,12 @@ for(const reason of ['input','visibilitychange','pagehide','cancel-voice','track
 }
 click('mic');grant();await tick()
 assert(track.enabled&&!app.continuous)
+feed(80);assert(!app.canAnnounce,'no announcements during a one-shot request')
 say();assert(track.stopped)
 answer('一問だけ')
 assert.equal(questions.at(-1),'一問だけ')
 off()
+for(const event of ['mic-request','mic-ready','mic-pause','mic-listen','mic-decode','mic-end','mic-error'])
+  assert(traces.some(t=>t.event===event),event)
+assert(traces.every(t=>Object.keys(t).every(k=>k==='event'||k==='continuous')))
 console.log('keyboard, hidden page, device/ASR failure cleanup and one-shot rollback OK')
