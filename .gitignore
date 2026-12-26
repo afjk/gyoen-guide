@@ -12,3 +12,5 @@ gyoen-osm.xml
 /dist/en-asr/encoder_model_quantized.onnx
 /dist/en-asr/decoder_model_merged_quantized.onnx
 /dist/en-asr/vocab.json
+
+/dist/social-model/

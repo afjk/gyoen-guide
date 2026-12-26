@@ -64,6 +64,7 @@ const env=vm.createContext({
   }}
 })
 env.window=env.top=env.self=env
+env.location={search:"?audio=legacy"}
 vm.runInContext(readFileSync(new URL('../dist/microphone.js',import.meta.url),'utf8'),env)
 const app=env.makeEnglishVoiceInput({
   started(){starts++},ask(text){asked.push(text)},note(msg){note=msg},silence(){},

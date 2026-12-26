@@ -23,6 +23,8 @@ let active=-1,auto=true,voice=null,lastPlayback=null
 const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
 const english=window.guideLang==='en'
+const socialEnabled=!english&&new URLSearchParams(location.search).get('social')!=='0'
+const social=window.makeSocialConversation?.({enabled:socialEnabled,status:note})||{canHandle:()=>false,prepare(){},cancel(){},close(){},busy:false}
 const siteName=english?'Shinjuku Gyoen':'新宿御苑'
 const voiceKey=english?'gyoen.en.voice':'gyoen.voice'
 const toneKey=english?'gyoen.en.speed':'gyoen.tone'
@@ -30,7 +32,7 @@ const voiceTest=english?'Welcome to Shinjuku Gyoen. Choose a place on the map to
 const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
 const trace=window.makeAudioLog?.(audioState)
 const narration=(english?makeEnglishNarration:makeNarration)({
- player,status:$('engine-status'),continuous:()=>voiceInput.continuous,trace,
+ player,status:$('engine-status'),continuous:()=>voiceInput.continuous,mediaPlayback:()=>!!voiceInput.mediaPlayback,trace,
  timing(ms,total){
    $('tts-delay').textContent=english?'Started in '+ms+' ms':'再生まで 約'+ms+' ms'
    if(total!=null){
@@ -117,6 +119,7 @@ if(!english){
  playback($('alt-listen'),false)
 }
 function silence(){
+ social.cancel()
  rewrite.cancel()
  search.cancel()
  narration.stop()
@@ -379,7 +382,7 @@ function respond(answer,question,speechEnd){
  if(!deferred){if(auto)speak(text,button,speechEnd,cue);else voiceInput.resume()}
 }
 function selectPoint(i){if($('pins').hidden)$('labels').click();respond(talk.select(i))}
-function ask(text,speechEnd,kana){
+function ask(text,speechEnd,kana,skipSocial=false){
  text=text.trim()
  if(!text)return
  if(asksHere(text)||(kana&&asksHere(kana))){
@@ -391,7 +394,18 @@ function ask(text,speechEnd,kana){
      return respond({...reply,text:prefix+reply.text,targeted:true,contextual:true},text,speechEnd)
    }
  }
- const plan=talk.plan(text,kana)
+ const plan=talk.plan(text,kana,!skipSocial&&social.canHandle(text,kana))
+ if(plan.social){
+   voiceInput.pause();silence()
+   if(auto)narration.prime()
+   social.ask(text).then(result=>{
+     if(result.cancelled)return
+     if(!result.text)return ask(text,speechEnd,kana,true)
+     lastAnswer=result.text
+     announce({title:'会話',text:result.text},text,speechEnd)
+   })
+   return
+ }
  if(plan.reply)return respond(plan.reply,text,speechEnd)
  voiceInput.pause();silence()
  if(auto)narration.prime()
@@ -417,7 +431,7 @@ const voiceInput=(english?makeEnglishVoiceInput:makeVoiceInput)({
 let fieldVoice=null
 const field=makeFieldGuide({
  map,
- busy:()=>!!(voice||(voiceInput.active&&!voiceInput.canAnnounce)||rewrite.busy||search.busy||
+ busy:()=>!!(voice||(voiceInput.active&&!voiceInput.canAnnounce)||rewrite.busy||search.busy||social.busy||
    !$('search-progress').hidden||document.activeElement===$('input')||$('input').value.trim()||
    !$('voice-panel').hidden||document.querySelector('dialog[open]')),
  prime:()=>{if(auto)narration.prime()},
@@ -438,10 +452,11 @@ const field=makeFieldGuide({
 $('input').addEventListener('focus',()=>{if(voiceInput.continuous){stopListening();silence()}})
 document.addEventListener('visibilitychange',()=>{
  trace?.(document.hidden?'hidden':'visible',audioState())
- if(document.hidden){stopListening();silence()}
+ if(document.hidden){stopListening();silence();social.close()}
+ else social.prepare()
 })
 
-window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close()})
+window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close();social.close()})
 
 // Opening a shared stop or changing languages never starts audio by itself.
 if(window.guideLang){
@@ -452,3 +467,6 @@ if(window.guideLang){
    auto=true
  }
 }
+
+window.addEventListener('pageshow',()=>social.prepare())
+social.prepare()

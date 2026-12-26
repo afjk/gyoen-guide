@@ -89,3 +89,7 @@ Node.js 24 で次を実行します。GPS、方位センサー、マイクや音
 ```bash
 bash tools/build-pages.sh
 ```
+
+## 日本語雑談（試験版）
+
+[共通テンプレート v1.2.0](https://github.com/afjk/guide-template/commit/7128003fa5366b3fe845bd493717e107d16e4ef3) の追加学習済み Meguru-30M を移植。日本語起動時に約32 MBをバックグラウンドで取得し端末内で推論します。英語は従来の案内です。資料質問・移動・散策案内は従来経路を優先します。低メモリ端末は `?social=0` で無効化できます。ビルド時に新府城の固定コミットからモデルを取得し、SHA-256 を照合して同一オリジンに配置します（オフラインビルド用 `SOCIAL_MODEL_DIR`）。モデルの出典・ライセンスは `dist/social-model/SOURCES.txt` と `LICENSE.txt`。展開後の重みは約150 MiBです（その他ランタイムは別途）。iOSでは音声再生時にマイクを解放し、終了後に再取得します（比較用 `?audio=legacy`）。

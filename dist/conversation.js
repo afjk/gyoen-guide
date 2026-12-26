@@ -128,7 +128,7 @@ window.makeConversation=function({guide}){
    const first=c.order[0]
    return say({index:-1,trail:id,text:lead+detail[id]+length+'園内の通行案内に従ってください。',suggestions:[name(first)+'を見たい',round?(id==='loop'?'短いコースは？':'三庭園めぐりを見せて'):'逆向きのルートを見せて','散策ルートを消して']})
  }
- function plan(raw,kana=''){
+ function plan(raw,kana='',allowSocial=false){
   const x=raw.normalize('NFKC').trim(),t=fold(x),direct=reply=>({reply})
   if(/案内.*りせっと|最初から|履歴.*消/.test(t)){
     active=proposed=-1;read.clear();tour.clear();interest='散策';choices=null;quiet=false
@@ -210,6 +210,7 @@ window.makeConversation=function({guide}){
     }
   }
   if(hit)return direct(answer(hit.key))
+  if(allowSocial)return {social:true}
   if(/^(こんにちは|おはよう|はじめまして|こんばんは|よろしく|はい|お願い|開始|すたーと)/.test(t))return direct(answer('intro'))
   if(/ありがと/.test(t))return direct(say({text:'どういたしまして。どうぞ、ゆっくりお楽しみください。',suggestions:[more[0],common.walk.title]}))
   if(/どれくらい深|水深|何人|何めーとる|駐車|天気|明日の|営業時間外/.test(t))return direct(unknown())

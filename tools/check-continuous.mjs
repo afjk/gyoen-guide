@@ -65,6 +65,7 @@ const env=vm.createContext({
   }},document:{getElementById:el,addEventListener:on}
 })
 env.window=env.top=env.self=env
+env.location={search:"?audio=legacy"}
 for(const file of ['points','dialogue','microphone'])
   vm.runInContext(readFileSync(new URL('../dist/'+file+'.js',import.meta.url),'utf8'),env)
 const app=env.makeVoiceInput({
@@ -77,7 +78,7 @@ function begin(){
   const before=calls
   click('conversation')
   assert(el('privacy').open)
-  assert.match(el('voice-copy').textContent,/マイク.*30秒/)
+  assert.match(el('voice-copy').textContent,/読み上げ中は聞き取りません.*30秒/)
   assert.equal(calls,before)
   click('agree')
   assert.equal(calls,before+1)
@@ -207,5 +208,5 @@ assert.equal(questions.at(-1),'一問だけ')
 off()
 for(const event of ['mic-request','mic-ready','mic-pause','mic-listen','mic-decode','mic-end','mic-error'])
   assert(traces.some(t=>t.event===event),event)
-assert(traces.every(t=>Object.keys(t).every(k=>k==='event'||k==='continuous')))
+assert(traces.every(t=>Object.keys(t).every(k=>k==='event'||k==='continuous'||k==='session')))
 console.log('keyboard, hidden page, device/ASR failure cleanup and one-shot rollback OK')

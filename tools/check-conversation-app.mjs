@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createContext,runInContext} from 'node:vm'
+import {isSocial} from '../dist/tiny/social-route.js'
 
 const count=20, start='新宿門', target=13, destination='大温室'
 const topic=3, previous='日本庭園', pair=[8,19], visit=1
@@ -29,7 +30,7 @@ class Element extends EventTarget {
     if(selector==='.replay')return this.children[0].children.find(b=>b.className==='replay')
   }
 }
-function run(params){
+async function run(params){
   const ids=new Map()
   for(const [tag,id] of html.matchAll(/<[^<>]*\bid="([^"]+)"[^<>]*>/g))
     ids.set(id,Object.assign(new Element(),{hidden:/\bhidden\b/.test(tag)}))
@@ -45,6 +46,7 @@ function run(params){
   const events=new EventTarget()
   let now=100000,tick,pick,position,field,callbacks,utterance,search,rewriting,defer=false
   let continuous=false,listening=false,quiet=false,resets=0,lookups=0
+  let socialJob=null,preloads=0,socialCalls=0
   const camera=[],cues=[]
   const mic={
     get continuous(){return continuous},
@@ -74,6 +76,12 @@ function run(params){
       prepare(){},get busy(){return !!search},cancel(){search=null;waiting('')},
       run(text,loc,done){assert(!listening);search={text,loc,done};waiting(text)}
     }),
+    makeSocialConversation:({enabled})=>({
+      canHandle:text=>enabled&&isSocial(text),prepare(){if(enabled)preloads++},
+      cancel(){if(socialJob){const job=socialJob;socialJob=null;job.resolve({cancelled:true})}},
+      close(){this.cancel()},get busy(){return !!socialJob},
+      ask(text){assert(!listening);socialCalls++;return new Promise(resolve=>socialJob={text,resolve})}
+    }),
     makeRewriter:()=>({
       cancel(){rewriting=null},close(){},get busy(){return !!rewriting},
       attach(item){if(!defer)return false;assert(!listening);rewriting=item;return true}
@@ -100,6 +108,7 @@ function run(params){
     return {...actual,here(){lookups++;return actual.here()}}
   }
   load('app')
+  assert.equal(preloads,1,'preload before user input')
   const begin=()=>{callbacks.silence();continuous=true;callbacks.started()}
   const end=()=>{mic.stop();callbacks.silence()}
   function say(text,kana){
@@ -254,6 +263,31 @@ function run(params){
   assert.equal(utterance.text,points[topic-1][box.guide.keys[card]])
   finish()
 
+  // Social worker owns its turn, preserves the guide context, and cannot replace factual cards.
+  const socialTitle=el('title').textContent,socialSuggestions=suggestions(),socialCamera=camera.length
+  say('いい天気ですね。')
+  assert(socialJob&&field.busy()&&!listening&&!utterance)
+  const firstSocial=socialJob;socialJob=null
+  firstSocial.resolve({text:'散策するには気持ちのいい日ですね。'})
+  await Promise.resolve()
+  assert.equal(utterance.text,'散策するには気持ちのいい日ですね。')
+  assert.equal(el('title').textContent,socialTitle)
+  assert.deepEqual(suggestions(),socialSuggestions)
+  assert.equal(camera.length,socialCamera)
+  finish()
+  say(points[topic-1].qs[0])
+  assert(!socialJob&&utterance)
+  finish()
+  say('景色がきれいですね。')
+  assert(socialJob&&socialCalls===2)
+  select(1)
+  await Promise.resolve()
+  assert(!socialJob&&utterance)
+  finish()
+  select(topic)
+  finish()
+  console.log('Social preload, continuous speech, busy gate, context, fact routing and cancellation OK')
+
   // Manual fallback, normal recovery and interrupted automatic audio.
   groups['[data-voice]'].find(b=>b.dataset.voice==='mio').click()
   finish()
@@ -355,5 +389,5 @@ function run(params){
   assert(!continuous&&!listening)
   console.log('Conversation, simulated GPS, follow-ups, quiet visits, recovery and lifecycle OK:',destination)
 }
-run('')
-run('?gps=sim&pin='+target+'&feedback=1')
+await run('')
+await run('?gps=sim&pin='+target+'&feedback=1')
